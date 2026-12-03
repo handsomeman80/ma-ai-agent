@@ -1,0 +1,25 @@
+# 本地开发配置模板：复制为 application-local.yml 后按需修改
+# 注意：application-local.yml 已在 .gitignore 中，请勿提交真实 API Key
+spring:
+  ai:
+    dashscope:
+      # 推荐用环境变量注入；也可直接写死仅供本地调试（切勿提交）
+      api-key: ${DASHSCOPE_API_KEY:your-api-key}
+      chat:
+        options:
+          model: ${CHAT_MODEL:qwen-plus}
+
+app:
+  rag:
+    vector-store: pgvector
+    # 启动即构建知识库（无有效 Key 时会自动跳过，不会阻断启动）
+    ingest-on-startup: true
+    # 本地每次启动重建，避免不同 Embedding 模型产生的向量混在一起
+    reindex: true
+  tools:
+    terminal-enabled: false
+
+logging:
+  level:
+    com.masen.maaiagent: DEBUG
+    org.springframework.ai: INFO

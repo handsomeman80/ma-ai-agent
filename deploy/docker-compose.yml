@@ -1,0 +1,113 @@
+# ============================================================
+# 电力行业 AI 应用 · 一键部署（PostgreSQL + 后端 + 前端）
+#
+# 使用方式（在 deploy 目录下）：
+#   1. cp .env.example .env  并填写 DASHSCOPE_API_KEY
+#   2. docker compose up -d --build
+#   3. 打开 http://localhost
+#
+# 说明：
+#   - 服务名 postgres / ma-ai-agent / web 即容器间 DNS 名
+#   - 宿主机端口均可在 .env 覆盖，默认 80 / 8123 / 15432
+#   - PG_HOST_PORT 默认 15432，避免与本机已装的 PostgreSQL(5432) 冲突
+# ============================================================
+name: ma-ai-agent
+
+services:
+
+  # ---------------- PostgreSQL + pgvector ----------------
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ma-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PG_DB:-ma_ai_agent}
+      POSTGRES_USER: ${PG_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-123456}
+      TZ: Asia/Shanghai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # 仅在数据卷为空（首次启动）时执行：建扩展、建表、建 HNSW 索引
+      - ./init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${PG_HOST_PORT:-15432}:5432"
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USERNAME:-postgres} -d ${PG_DB:-ma_ai_agent}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+
+  # ---------------- 后端 Spring Boot ----------------
+  ma-ai-agent:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: ma-ai-agent:${APP_VERSION:-latest}
+    container_name: ma-ai-agent
+    restart: unless-stopped
+    environment:
+      APP_PROFILE: prod
+      # 未填时用占位值：应用会跳过知识库构建并给出告警，而不是启动失败
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-your-api-key}
+      SEARCH_API_KEY: ${SEARCH_API_KEY:-}
+      # 容器内通过服务名访问数据库
+      PG_URL: jdbc:postgresql://postgres:5432/${PG_DB:-ma_ai_agent}
+      PG_USERNAME: ${PG_USERNAME:-postgres}
+      PG_PASSWORD: ${PG_PASSWORD:-123456}
+      RAG_VECTOR_STORE: pgvector
+      RAG_INGEST_ON_STARTUP: ${RAG_INGEST_ON_STARTUP:-true}
+      RAG_REINDEX: ${RAG_REINDEX:-false}
+      PGVECTOR_DIMENSIONS: ${PGVECTOR_DIMENSIONS:-1536}
+      # 生产禁用高危终端工具
+      TERMINAL_ENABLED: "false"
+      TZ: Asia/Shanghai
+    ports:
+      # 方便直接看 Swagger/健康检查；只需要页面访问时可删掉这一段
+      - "${APP_PORT:-8123}:8123"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8123/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+
+  # ---------------- 前端 Nginx ----------------
+  web:
+    build:
+      context: ../ma-ai-agent-frontend
+      dockerfile: Dockerfile
+    image: ma-ai-agent-web:${APP_VERSION:-latest}
+    container_name: ma-web
+    restart: unless-stopped
+    environment:
+      # 渲染到 nginx 配置里的后端地址（容器服务名）
+      API_UPSTREAM: http://ma-ai-agent:8123
+      TZ: Asia/Shanghai
+    ports:
+      - "${WEB_PORT:-80}:80"
+    depends_on:
+      - ma-ai-agent
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+
+volumes:
+  pgdata:
+    name: ma-ai-agent-pgdata

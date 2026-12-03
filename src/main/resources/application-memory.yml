@@ -1,0 +1,17 @@
+# 离线 / 单元测试 profile：使用内存向量库，不连接数据库、不在启动时构建知识库
+# 启动方式：APP_PROFILE=memory
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+
+app:
+  rag:
+    vector-store: memory
+    ingest-on-startup: false
+    keyword-enrich-enabled: false
+    query-rewrite-enabled: false
+
+logging:
+  level:
+    com.masen.maaiagent: INFO

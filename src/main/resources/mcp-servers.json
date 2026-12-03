@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "ma-power-data-mcp-server": {
+      "command": "java",
+      "args": [
+        "-Dspring.ai.mcp.server.stdio=true",
+        "-Dspring.main.web-application-type=none",
+        "-Dlogging.pattern.console=",
+        "-jar",
+        "ma-power-data-mcp-server/target/ma-power-data-mcp-server-0.0.1-SNAPSHOT.jar"
+      ],
+      "env": {
+        "POWER_DATA_API_KEY": ""
+      }
+    }
+  }
+}

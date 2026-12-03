@@ -1,0 +1,9 @@
+spring:
+  ai:
+    mcp:
+      server:
+        name: ma-power-data-mcp-server
+        version: 0.0.1
+        type: SYNC
+        # SSE 模式（HTTP，端口 8127）
+        stdio: false

@@ -1,0 +1,115 @@
+spring:
+  application:
+    name: ma-ai-agent
+  profiles:
+    active: ${APP_PROFILE:local}
+  # PgVector 需要数据源；本地默认连接 ma_ai_agent 库（见 README 初始化脚本）
+  datasource:
+    url: ${PG_URL:jdbc:postgresql://localhost:5432/ma_ai_agent}
+    username: ${PG_USERNAME:postgres}
+    password: ${PG_PASSWORD:123456}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  ai:
+    dashscope:
+      # 需要替换为你自己的 key：优先读环境变量 DASHSCOPE_API_KEY
+      api-key: ${DASHSCOPE_API_KEY:your-api-key}
+      chat:
+        options:
+          model: ${CHAT_MODEL:qwen-plus}
+    # 失败重试：默认对 4xx 也会重试且次数较多，知识库构建失败时会长时间等待，这里收敛为快速失败
+    retry:
+      max-attempts: ${AI_RETRY_MAX_ATTEMPTS:2}
+      # 4xx（Key 错误、参数错误）属于配置问题，重试无意义
+      on-client-errors: false
+      exclude-on-http-codes: 400,401,403,404
+      backoff:
+        initial-interval: 1s
+        max-interval: 2s
+        multiplier: 2
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: gemma3:1b
+    # MCP 客户端：需要时取消注释并启动对应 MCP 服务
+    # mcp:
+    #   client:
+    #     sse:
+    #       connections:
+    #         power-data:
+    #           url: http://localhost:8127
+    #     stdio:
+    #       servers-configuration: classpath:mcp-servers.json
+    # 自动整合 PgVector（与 app.rag.vector-store=pgvector 配套；本项目使用手动配置 Bean）
+    # vectorstore:
+    #   pgvector:
+    #     index-type: HNSW
+    #     dimensions: 1536
+    #     distance-type: COSINE_DISTANCE
+
+# 电力业务配置
+app:
+  rag:
+    # 向量库实现：pgvector（生产/本地验证）| memory（离线调试）
+    vector-store: ${RAG_VECTOR_STORE:pgvector}
+    top-k: ${RAG_TOP_K:6}
+    similarity-threshold: ${RAG_SIMILARITY_THRESHOLD:0.55}
+    # 启动时自动构建知识库（需要可用的 Embedding API Key）
+    ingest-on-startup: ${RAG_INGEST_ON_STARTUP:true}
+    # 构建前是否清空历史向量
+    reindex: ${RAG_REINDEX:false}
+    # 是否用大模型补关键词（逐块调用，较慢且产生费用）
+    keyword-enrich-enabled: ${RAG_KEYWORD_ENRICH:false}
+    query-rewrite-enabled: ${RAG_QUERY_REWRITE:true}
+    dimensions: ${PGVECTOR_DIMENSIONS:1536}
+    vector-table-name: vector_store
+    schema-name: public
+    initialize-schema: true
+    # DashScope Embedding 单次最多 25 条，务必小于该限制
+    embedding-batch-size: ${RAG_EMBEDDING_BATCH_SIZE:10}
+    cloud:
+      enabled: false
+      index-name: 电力行业知识库
+  trade:
+    max-steps: ${TRADE_MAX_STEPS:12}
+    region-whitelist:
+      - 江苏
+      - 广东
+      - 山东
+      - 浙江
+      - 蒙西
+    data:
+      spot-price-url: ${SPOT_PRICE_URL:}
+      load-forecast-url: ${LOAD_FORECAST_URL:}
+      api-key: ${POWER_DATA_API_KEY:}
+  tools:
+    terminal-enabled: ${TERMINAL_ENABLED:false}
+
+server:
+  port: 8123
+  servlet:
+    context-path: /api
+
+# springdoc-openapi config
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+  group-configs:
+    - group: 'default'
+      paths-to-match: '/**'
+      packages-to-scan: com.masen.maaiagent.controller
+# 联网搜索（SearchAPI）
+search-api:
+  # 需要替换为你自己的 key
+  api-key: ${SEARCH_API_KEY:}
+# 修改日志级别，查看 Spring AI 更多调用细节
+logging:
+  level:
+    org.springframework.ai: INFO
+    com.masen.maaiagent: DEBUG

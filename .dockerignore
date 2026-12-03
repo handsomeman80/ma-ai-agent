@@ -1,0 +1,24 @@
+# 构建上下文瘦身：不要把本地构建产物、依赖、文档塞进镜像
+.git
+.gitignore
+.idea
+*.iml
+
+# 后端本地构建产物与运行期文件
+target/
+tmp/
+*.log
+
+# 与后端镜像无关的模块（前端、MCP 服务各自独立构建）
+ma-ai-agent-frontend/
+ma-power-data-mcp-server/
+
+# 部署与文档
+deploy/
+docs/
+README.md
+HARNESS.md
+
+# 本地配置（可能含密钥）
+src/main/resources/application-local.yml
+.env

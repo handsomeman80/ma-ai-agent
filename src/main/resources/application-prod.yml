@@ -1,0 +1,45 @@
+# 生产环境配置，会覆盖 application.yml 中的同名配置
+# 注意：敏感信息通过环境变量注入，不要提交到代码仓库
+spring:
+  datasource:
+    url: ${PG_URL}
+    username: ${PG_USERNAME}
+    password: ${PG_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 5000
+  ai:
+    dashscope:
+      api-key: ${DASHSCOPE_API_KEY}
+      chat:
+        options:
+          model: ${CHAT_MODEL:qwen-plus}
+
+app:
+  rag:
+    vector-store: pgvector
+    # 生产环境向量表由 DBA 按 db/pgvector-init.sql 预先创建
+    initialize-schema: false
+    ingest-on-startup: ${RAG_INGEST_ON_STARTUP:true}
+    keyword-enrich-enabled: false
+    query-rewrite-enabled: true
+    top-k: 6
+    similarity-threshold: 0.55
+  trade:
+    max-steps: 12
+  tools:
+    terminal-enabled: false
+
+# 生产环境关闭接口文档
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: INFO
+    org.springframework.ai: INFO
+    com.masen.maaiagent: INFO

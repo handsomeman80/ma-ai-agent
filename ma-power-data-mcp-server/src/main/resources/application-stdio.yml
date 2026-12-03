@@ -1,0 +1,13 @@
+spring:
+  ai:
+    mcp:
+      server:
+        name: ma-power-data-mcp-server
+        version: 0.0.1
+        type: SYNC
+        # stdio 模式（由主应用以子进程方式拉起）
+        stdio: true
+  # stdio 模式不需要 Web 容器
+  main:
+    web-application-type: none
+    banner-mode: off
